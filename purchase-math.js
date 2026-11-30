@@ -2,7 +2,7 @@
 export function amountDue(totalCents) {
   if (!Number.isSafeInteger(totalCents) || totalCents < 0) throw new RangeError('总额必须为非负整数分');
   const excess = Math.max(0, totalCents - 20000);
-  return excess <= 1000 ? 0 : Math.round(excess * 0.8);
+  return excess <= 1000 ? 0 : Math.round((excess - 1000) * 0.8);
 }
 export function incrementalDue(previousCents, newOrderCents) {
   if (![previousCents, newOrderCents].every(n => Number.isSafeInteger(n) && n >= 0) || !Number.isSafeInteger(previousCents + newOrderCents)) throw new RangeError('订单金额无效');
