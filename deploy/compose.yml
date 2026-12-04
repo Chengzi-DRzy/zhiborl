@@ -1,5 +1,5 @@
 # 生产：Windows 192.168.2.249 上 WSL（SHUEHO-PROD）里的 Docker，目录 /mnt/d/shueho/zhiborl。
-# app：网页 + /api + 每 5 分钟从 WPS 多维表同步排班；mongo：本项目专属 MongoDB，不对外开端口。
+# app：网页 + /api + 每 5 分钟从 WPS 多维表同步排班、从 Data AI 同步在售定价商品；mongo：本项目专属 MongoDB，不对外开端口。
 # 这个文件只在服务器上生效、不会随 GitHub 自动更新；改它需要有服务器权限的人手工操作。
 name: shueho-zhiborl
 
@@ -14,11 +14,14 @@ services:
     environment:
       PORT: 8850
       APP_VERSION: ${APP_VERSION}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-https://zhibo.shueho.com:8443}
       MONGO_URL: mongodb://zhiborl:${MONGO_APP_PASSWORD}@mongo:27017/zhiborl?authSource=zhiborl
       WPS_GATEWAY_BASE_URL: ${WPS_GATEWAY_BASE_URL:?}
       WPS_GATEWAY_CLIENT_SERVICE: ${WPS_GATEWAY_CLIENT_SERVICE:?}
       WPS_GATEWAY_CLIENT_SECRET: ${WPS_GATEWAY_CLIENT_SECRET:?}
       WPS_SCHEDULE_FILE_ID: ${WPS_SCHEDULE_FILE_ID:?}
+      DATA_AI_BASE_URL: ${DATA_AI_BASE_URL:-}
+      DATA_AI_API_TOKEN: ${DATA_AI_API_TOKEN:-}
       SYNC_INTERVAL_MINUTES: ${SYNC_INTERVAL_MINUTES:-5}
       ENVELOPE_ENCRYPTION_KEY: ${ENVELOPE_ENCRYPTION_KEY:?}
       ADMIN_TOKEN: ${ADMIN_TOKEN:?}

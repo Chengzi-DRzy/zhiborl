@@ -1,28 +1,51 @@
 // 排班由服务器从 WPS 多维表自动同步到 MongoDB，页面通过 /api/schedule 读取。
-let days = [];
+import { icon, mountIcons } from './icons.js';
+
+mountIcons();
+
 const $ = id => document.getElementById(id);
-const zh = ['日','一','二','三','四','五','六'];
-const safe = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fmt = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-let byDate = new Map();
-const todayText = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+const zh = ['日', '一', '二', '三', '四', '五', '六'];
+const SLOT_ICON = { 早场: 'sun', 中午场: 'noon', 晚场: 'moon' };
+const SLOT_SHORT = { 早场: '早', 中午场: '午', 晚场: '晚' };
+const safe = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const todayText = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const today = () => new Date(`${todayText()}T12:00:00`);
 const firstOfMonth = d => new Date(d.getFullYear(), d.getMonth(), 1);
-let month = firstOfMonth(today()), week = today(), selectedDate = todayText();
-const monthDays = () => days.filter(d => d.date.startsWith(`${month.getFullYear()}-${String(month.getMonth()+1).padStart(2,'0')}-`));
-function updateSummary() {
-  const current = monthDays();
-  $('heroNew').textContent = current.filter(d => d.new).length;
-  $('heroEvents').textContent = current.filter(d => d.event).length;
-  $('summaryMonth').textContent = `${month.getMonth()+1}月`;
-  if (!$('summaryPanel').hidden) openSummary($('summaryPanel').dataset.kind, true);
+
+let days = [];
+let byDate = new Map();
+let month = firstOfMonth(today());
+let week = today();
+let selectedDate = todayText();
+let summaryKind = null;
+
+const monthKey = () => `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}-`;
+const monthDays = () => days.filter(d => d.date.startsWith(monthKey()));
+
+function slotsHtml(slots) {
+  return `<div class="slots">${slots.map(s => `
+    <div class="slot">
+      <span class="ic" title="${safe(s.slot)}">${icon(SLOT_ICON[s.slot] ?? 'live')}</span>
+      <span class="lbl">${safe(SLOT_SHORT[s.slot] ?? s.slot)}</span>
+      <span class="who">
+        <span class="host">${icon('mic')}${safe(s.host)}</span>
+        ${s.assist ? `<span class="assist">${safe(s.assist)}</span>` : ''}
+      </span>
+    </div>`).join('')}</div>`;
 }
-function slotHtml(s) { return `<div class="slot"><b>${safe(s.slot)}</b><span>主播：${safe(s.host)}</span><span>助播：${safe(s.assist)}</span></div>`; }
+
 function detailHtml(date) {
-  const d = byDate.get(date), day = new Date(`${date}T12:00:00`);
-  const info = [d?.new ? `<p class="detail-line"><strong>新品上新：</strong>${safe(d.new)}</p>` : '', d?.event ? `<p class="detail-line"><strong>平台活动：</strong>${safe(d.event)}</p>` : ''].join('');
-  return `<h3>${day.getMonth()+1}月${day.getDate()}日 · 周${zh[day.getDay()]}</h3>${info}${d?.slots?.length ? d.slots.map(slotHtml).join('') : '<p class="empty">当天暂无直播排班</p>'}`;
+  const d = byDate.get(date);
+  const day = new Date(`${date}T12:00:00`);
+  const lines = [
+    d?.new ? `<div class="info-line new"><span class="ic">${icon('sparkle')}</span><p>${safe(d.new)}</p></div>` : '',
+    d?.event ? `<div class="info-line event"><span class="ic">${icon('flag')}</span><p>${safe(d.event)}</p></div>` : '',
+  ].join('');
+  const body = lines + (d?.slots?.length ? slotsHtml(d.slots) : '');
+  return `<h2>${day.getMonth() + 1}月${day.getDate()}日<small>周${zh[day.getDay()]}</small></h2>${body || `<div class="empty">${icon('calendar')}暂无安排</div>`}`;
 }
+
 function selectDate(date, scroll = false) {
   selectedDate = date;
   $('dayDetail').innerHTML = detailHtml(date);
@@ -31,108 +54,147 @@ function selectDate(date, scroll = false) {
     button.classList.toggle('selected', active);
     button.setAttribute('aria-pressed', String(active));
   });
-  if (scroll && matchMedia('(max-width: 767px)').matches) $('dayDetail').scrollIntoView({behavior:'smooth',block:'nearest'});
+  if (scroll && matchMedia('(max-width: 900px)').matches) $('dayDetail').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
+
 function renderMonth() {
-  const year = month.getFullYear(), m = month.getMonth(), count = new Date(year,m+1,0).getDate();
-  $('monthTitle').textContent = `${year} 年 ${m+1} 月`;
-  if (!selectedDate.startsWith(`${year}-${String(m+1).padStart(2,'0')}-`)) selectedDate = fmt(new Date(year,m,1));
-  $('calendar').innerHTML = zh.map(x => `<div class="dow">周${x}</div>`).join('') +
-    Array.from({length:new Date(year,m,1).getDay()}, () => '<div class="day muted" aria-hidden="true"></div>').join('') +
-    Array.from({length:count}, (_,i) => {
-      const n = i+1, date = fmt(new Date(year,m,n)), d = byDate.get(date);
-      const description = [d?.new && '新品上新',d?.event && '平台活动',d?.slots?.length && `${d.slots.length} 场直播`].filter(Boolean).join('、') || '暂无排班';
-      return `<button type="button" class="day" data-date="${date}" aria-label="${m+1}月${n}日，${description}" aria-pressed="false"><span class="num">${n}</span>${d?.new ? `<span class="chip" title="${safe(d.new)}">新品：${safe(d.new)}</span>` : ''}${d?.event ? `<span class="chip event" title="${safe(d.event)}">活动：${safe(d.event)}</span>` : ''}${d?.slots?.length ? `<span class="chip live">${d.slots.length} 场直播</span>` : ''}<span class="mobile-day-indicators" aria-hidden="true">${d?.new ? '<i class="new"></i>' : ''}${d?.event ? '<i class="event"></i>' : ''}${d?.slots?.length ? '<i class="live"></i>' : ''}</span></button>`;
+  const year = month.getFullYear();
+  const m = month.getMonth();
+  const count = new Date(year, m + 1, 0).getDate();
+  const todayStr = todayText();
+  $('monthTitle').textContent = `${year}年${m + 1}月`;
+  if (!selectedDate.startsWith(monthKey())) selectedDate = fmt(new Date(year, m, 1));
+  const lead = new Date(year, m, 1).getDay();
+  $('calendar').innerHTML =
+    zh.map((x, i) => `<div class="dow ${i === 0 || i === 6 ? 'we' : ''}">${x}</div>`).join('') +
+    Array.from({ length: lead }, () => '<div class="day pad" aria-hidden="true"></div>').join('') +
+    Array.from({ length: count }, (_, i) => {
+      const n = i + 1;
+      const date = fmt(new Date(year, m, n));
+      const d = byDate.get(date);
+      const label = [d?.new && '上新', d?.event && '活动', d?.slots?.length && `${d.slots.length}场直播`].filter(Boolean).join('、') || '无安排';
+      return `<button type="button" class="day${date === todayStr ? ' today' : ''}" data-date="${date}" aria-label="${m + 1}月${n}日 ${label}" aria-pressed="false">
+        <span class="n">${n}</span>
+        ${d?.new ? `<span class="tag new" title="${safe(d.new)}">${icon('sparkle')}<span>${safe(d.new)}</span></span>` : ''}
+        ${d?.event ? `<span class="tag event" title="${safe(d.event)}">${icon('flag')}<span>${safe(d.event)}</span></span>` : ''}
+        ${d?.slots?.length ? `<span class="tag live">${icon('live')}<span>${d.slots.length}场</span></span>` : ''}
+        <span class="dots" aria-hidden="true">${d?.new ? '<i class="new"></i>' : ''}${d?.event ? '<i class="event"></i>' : ''}${d?.slots?.length ? '<i class="live"></i>' : ''}</span>
+      </button>`;
     }).join('');
-  $('calendar').querySelectorAll('button[data-date]').forEach(button => button.addEventListener('click', () => selectDate(button.dataset.date,true)));
+  $('calendar').querySelectorAll('button[data-date]').forEach(button => button.addEventListener('click', () => selectDate(button.dataset.date, true)));
   selectDate(selectedDate);
   updateSummary();
 }
-function monday(date) { const d = new Date(date); d.setDate(d.getDate()-((d.getDay()+6)%7)); return d; }
+
+function updateSummary() {
+  const current = monthDays();
+  $('heroNew').textContent = current.filter(d => d.new).length;
+  $('heroEvents').textContent = current.filter(d => d.event).length;
+  $('heroLive').textContent = current.reduce((n, d) => n + (d.slots?.length ?? 0), 0);
+  renderSummary();
+}
+
+function renderSummary() {
+  const panel = $('summaryPanel');
+  document.querySelectorAll('[data-summary]').forEach(c => c.setAttribute('aria-pressed', String(c.dataset.summary === summaryKind)));
+  if (!summaryKind) { panel.hidden = true; return; }
+  const entries = monthDays().filter(d => (summaryKind === 'new' ? d.new : d.event));
+  panel.hidden = false;
+  panel.innerHTML = entries.map(d => {
+    const day = new Date(`${d.date}T12:00:00`);
+    return `<button type="button" data-summary-date="${d.date}">
+      <span class="d"><b class="num">${day.getDate()}</b><small>周${zh[day.getDay()]}</small></span>
+      <span class="t">${safe(summaryKind === 'new' ? d.new : d.event)}</span>${icon('right')}
+    </button>`;
+  }).join('') || `<div class="empty">${icon(summaryKind === 'new' ? 'sparkle' : 'flag')}本月暂无</div>`;
+  panel.querySelectorAll('[data-summary-date]').forEach(b => b.addEventListener('click', () => {
+    selectDate(b.dataset.summaryDate);
+    $('dayDetail').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }));
+}
+
+function monday(date) { const d = new Date(date); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; }
+
 function renderWeek() {
-  const start = monday(week), end = new Date(start); end.setDate(end.getDate()+6);
-  $('weekTitle').textContent = `${fmt(start).replaceAll('-',' / ')} — ${fmt(end).slice(5).replace('-',' / ')}`;
-  $('weekList').innerHTML = Array.from({length:7}, (_,i) => {
-    const date = new Date(start); date.setDate(date.getDate()+i);
-    const d = byDate.get(fmt(date));
-    const info = [d?.new ? `<div class="day-info"><div class="meta">抖音上新</div><p>${safe(d.new)}</p></div>` : '', d?.event ? `<div class="day-info"><div class="meta">抖音活动</div><p>${safe(d.event)}</p></div>` : ''].join('');
-    return `<article class="b-card week-card"><div class="core"><div class="meta">${date.getMonth()+1}月 · ${String(date.getDate()).padStart(2,'0')}</div><h3>${date.getMonth()+1}月${date.getDate()}日 · 周${zh[date.getDay()]}</h3>${info}${d?.slots?.length ? d.slots.map(slotHtml).join('') : '<p class="empty">当天暂无直播排班</p>'}</div></article>`;
+  const start = monday(week);
+  const end = new Date(start); end.setDate(end.getDate() + 6);
+  $('weekTitle').textContent = `${start.getMonth() + 1}.${start.getDate()} – ${end.getMonth() + 1}.${end.getDate()}`;
+  const todayStr = todayText();
+  $('weekList').innerHTML = Array.from({ length: 7 }, (_, i) => {
+    const date = new Date(start); date.setDate(date.getDate() + i);
+    const key = fmt(date);
+    const d = byDate.get(key);
+    const tags = [
+      d?.new ? `<span class="tag new">${icon('sparkle')}<span>${safe(d.new)}</span></span>` : '',
+      d?.event ? `<span class="tag event">${icon('flag')}<span>${safe(d.event)}</span></span>` : '',
+    ].join('');
+    return `<article class="card wday${key === todayStr ? ' today' : ''}">
+      <div class="wday-h"><span class="big num">${date.getDate()}</span><span class="sub">周${zh[date.getDay()]}<br>${date.getMonth() + 1}月</span></div>
+      ${tags ? `<div class="tags">${tags}</div>` : ''}
+      ${d?.slots?.length ? slotsHtml(d.slots) : `<span class="none">${icon('moon')}休息</span>`}
+    </article>`;
   }).join('');
 }
+
+const VIEWS = ['month', 'week', 'purchase'];
 function tab(name) {
-  document.querySelectorAll('[data-tab]').forEach(b => { b.classList.toggle('active',b.dataset.tab===name); b.setAttribute('aria-pressed',String(b.dataset.tab===name)); });
-  for (const view of ['month','week','purchase']) $(`${view}View`).classList.toggle('hide',name!==view);
-  if (name==='week') renderWeek();
-  $('schedule').scrollIntoView({behavior:'smooth',block:'start'});
-}
-document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click',() => tab(b.dataset.tab)));
-$('prev').onclick = () => { month.setMonth(month.getMonth()-1); renderMonth(); };
-$('next').onclick = () => { month.setMonth(month.getMonth()+1); renderMonth(); };
-$('today').onclick = () => { month = firstOfMonth(today()); selectedDate = todayText(); renderMonth(); };
-$('weekPrev').onclick = () => { week.setDate(week.getDate()-7); renderWeek(); };
-$('weekNext').onclick = () => { week.setDate(week.getDate()+7); renderWeek(); };
-$('weekToday').onclick = () => { week = today(); renderWeek(); };
-function openSummary(kind, refresh = false) {
-  const panel = $('summaryPanel');
-  const cards = document.querySelectorAll('[data-summary]');
-  const closing = !refresh && !panel.hidden && panel.dataset.kind === kind;
-  panel.hidden = closing;
-  cards.forEach(card => {
-    const active = !closing && card.dataset.summary === kind;
-    card.setAttribute('aria-expanded', String(active));
-    card.setAttribute('aria-pressed', String(active));
+  const view = VIEWS.includes(name) ? name : 'month';
+  document.querySelectorAll('[data-tab]').forEach(b => {
+    const on = b.dataset.tab === view;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-current', on ? 'page' : 'false');
   });
-  if (closing) return;
-  panel.dataset.kind = kind;
-  const titles = {new:'上新日期',event:'平台活动'};
-  $('summaryTitle').textContent = `${month.getMonth()+1}月${titles[kind]}`;
-  const entries = monthDays().filter(d => kind === 'new' ? d.new : d.event);
-  $('summaryList').innerHTML = entries.map(d => {
-    const day = new Date(`${d.date}T12:00:00`);
-    const label = `${day.getMonth()+1}月${day.getDate()}日 · 周${zh[day.getDay()]}`;
-    const detail = kind === 'new' ? d.new : d.event;
-    return `<button type="button" data-summary-date="${d.date}" aria-label="查看${safe(label)}详情"><strong>${safe(label)}</strong><span>${safe(detail)}</span></button>`;
-  }).join('') || '<p class="empty">暂无相关安排</p>';
-  $('summaryList').querySelectorAll('[data-summary-date]').forEach(button => button.addEventListener('click', () => {
-    const date = button.dataset.summaryDate;
-    const target = new Date(`${date}T12:00:00`);
-    month = new Date(target.getFullYear(), target.getMonth(), 1);
-    tab('month');
-    renderMonth();
-    selectDate(date);
-    $('dayDetail').scrollIntoView({behavior:'smooth',block:'start'});
-  }));
-  if (!refresh) panel.scrollIntoView({behavior:'smooth',block:'start'});
+  for (const v of VIEWS) $(`${v}View`).classList.toggle('hide', v !== view);
+  if (view === 'week') renderWeek();
+  window.scrollTo({ top: 0 });
+  window.dispatchEvent(new CustomEvent('zhiborl:tab', { detail: view }));
 }
-document.querySelectorAll('[data-summary]').forEach(card => card.addEventListener('click', () => openSummary(card.dataset.summary)));
-$('summaryClose').addEventListener('click', () => {
-  $('summaryPanel').hidden = true;
-  document.querySelectorAll('[data-summary]').forEach(card => { card.setAttribute('aria-expanded','false'); card.setAttribute('aria-pressed','false'); });
-});
-function syncNote(sync) {
-  if (!sync?.lastSuccessAt) return '排班同步中，请稍后刷新';
-  const time = new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(sync.lastSuccessAt));
+const tabFromHash = () => (location.hash.slice(1).split('/')[0] || 'month');
+
+document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => {
+  const hash = `#${b.dataset.tab}`;
+  if (location.hash !== hash) location.hash = hash;
+  else tab(b.dataset.tab);
+}));
+window.addEventListener('hashchange', () => tab(tabFromHash()));
+$('prev').onclick = () => { month.setMonth(month.getMonth() - 1); renderMonth(); };
+$('next').onclick = () => { month.setMonth(month.getMonth() + 1); renderMonth(); };
+$('today').onclick = () => { month = firstOfMonth(today()); selectedDate = todayText(); renderMonth(); };
+$('weekPrev').onclick = () => { week.setDate(week.getDate() - 7); renderWeek(); };
+$('weekNext').onclick = () => { week.setDate(week.getDate() + 7); renderWeek(); };
+$('weekToday').onclick = () => { week = today(); renderWeek(); };
+document.querySelectorAll('[data-summary]').forEach(c => c.addEventListener('click', () => {
+  summaryKind = summaryKind === c.dataset.summary ? null : c.dataset.summary;
+  renderSummary();
+}));
+
+function syncInfo(sync) {
+  if (!sync?.lastSuccessAt) return { text: '同步中', stale: true };
+  const time = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(sync.lastSuccessAt));
   // 超过 1 小时没同步成功（授权失效、WPS 表改名等），提醒维护的同事。
   const stale = sync.status === 'auth_required' || Date.now() - new Date(sync.lastSuccessAt) > 60 * 60_000;
-  return stale ? `⚠ 排班同步已暂停，当前是 ${time} 的数据` : `排班更新于 ${time}`;
+  return { text: stale ? `同步暂停 · ${time}` : `更新于 ${time}`, stale };
 }
+
 async function load() {
-  $('calendar').innerHTML = '<p class="empty">排班加载中…</p>';
+  $('calendar').innerHTML = `<div class="empty" style="grid-column:1/-1">${icon('refresh')}加载中</div>`;
   try {
-    const response = await fetch('api/schedule', {cache:'no-store'});
+    const response = await fetch('api/schedule', { cache: 'no-store' });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const data = await response.json();
     days = data.days ?? [];
-    byDate = new Map(days.map(d => [d.date,d]));
-    const note = syncNote(data.sync);
-    $('syncNote').textContent = data.version ? `${note} · 版本 ${data.version}` : note;
-    $('sideSync').textContent = note;
-    const t = today();
-    $('topNote').textContent = `${t.toLocaleString('en-US',{month:'long'}).toUpperCase()} / ${t.getFullYear()}`;
+    byDate = new Map(days.map(d => [d.date, d]));
+    const info = syncInfo(data.sync);
+    document.querySelectorAll('[data-sync-text]').forEach(el => { el.textContent = info.text; });
+    document.querySelectorAll('[data-sync-dot]').forEach(el => el.classList.toggle('stale', info.stale));
+    if (data.version) $('versionNote').textContent = `版本 ${data.version}`;
     renderMonth();
+    if (!$('weekView').classList.contains('hide')) renderWeek();
   } catch (error) {
     console.error('排班读取失败', error);
-    $('calendar').innerHTML = '<p class="empty">排班暂时读取不到，请稍后刷新。</p>';
+    $('calendar').innerHTML = `<div class="empty" style="grid-column:1/-1">${icon('refresh')}暂时读取不到，请稍后刷新</div>`;
   }
 }
+
+tab(tabFromHash());
 load();

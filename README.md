@@ -67,7 +67,7 @@ MongoDB 数据库（同一台服务器，库名 zhiborl，表 schedule_months）
 |---|---|
 | 改样式、文字、布局 | `index.html`（样式和页面结构）、`calendar.js`（月历/直播场次的显示逻辑） |
 | 显示 WPS 表里的新字段 | `server/parse.mjs`（加字段名和解析规则）→ `test/parse.test.mjs`（加测试）→ `calendar.js`（显示）。新字段要先在 WPS 每个月的表里都建好。 |
-| 内购功能 | 先读 `PURCHASE-IMPLEMENTATION.md`，涉及登录和收货信息，**需要找管理员**（见第 7 节）。 |
+| 内购功能 | 先读 `PURCHASE-IMPLEMENTATION.md`（规则、权限、隐私）。代码在 `purchase.js`、`server/purchase.mjs`、`server/data-ai.mjs`，测试在 `test/purchase.test.mjs`。小班长名单与密码只存服务器数据库，不要写进代码。 |
 
 可以直接这样说：「请先读 README.md 和 AGENTS.md，然后帮我在直播场次里显示 WPS 表的『XX』字段，记得加测试、本地预览给我看，确认后再提交推送。」
 
@@ -93,7 +93,7 @@ WPS 不允许程序自己读这份排班表，所以同步用的是「某位同�
 - 改服务器上的 `compose.yml`、`.env`（密码、密钥、端口）、自动上线脚本。
 - 改公司网关（sso.shueho.com）的登记、域名转发（zhibo.shueho.com）。
 - 直接查看或修改 MongoDB 数据。
-- 做内购功能所需的登录（WPS 单点登录要在网关登记回调地址）。
+- 内购的 Data AI 只读凭证（服务器 `.env` 的 `DATA_AI_API_TOKEN`，角色 `zhiborl_purchase_product_reader`，2027-12-04 到期）、网关回调 `https://zhibo.shueho.com:8443/api/oauth/callback`。
 
 ## 8. 服务器备忘（给有权限的管理员）
 
