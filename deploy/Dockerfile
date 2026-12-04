@@ -15,6 +15,8 @@ COPY --from=build /src/node_modules ./node_modules
 COPY --from=build /src/dist ./dist
 COPY --from=build /src/package.json ./
 COPY --from=build /src/server ./server
+# 服务端与前端共用的金额计算
+COPY --from=build /src/purchase-math.js ./
 USER node
 EXPOSE 8850
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
