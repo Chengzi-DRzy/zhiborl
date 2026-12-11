@@ -9,6 +9,13 @@ const number = (name, fallback, min, max) => {
   return value;
 };
 
+// 排班表可以有多份（例如 2026、2027 各一份），用逗号或空格分隔。
+const scheduleFileIds = () => {
+  const ids = required('WPS_SCHEDULE_FILE_ID').split(/[,\s]+/).filter(Boolean);
+  if (!ids.length) throw new Error('缺少环境变量 WPS_SCHEDULE_FILE_ID');
+  return [...new Set(ids)];
+};
+
 export function loadConfig() {
   const encryptionKey = Buffer.from(required('ENVELOPE_ENCRYPTION_KEY'), 'base64');
   if (encryptionKey.length !== 32) throw new Error('ENVELOPE_ENCRYPTION_KEY 必须是 32 字节的 base64');
@@ -21,7 +28,7 @@ export function loadConfig() {
     gatewayBaseUrl: required('WPS_GATEWAY_BASE_URL').replace(/\/+$/, ''),
     gatewayClientService: required('WPS_GATEWAY_CLIENT_SERVICE'),
     gatewayClientSecret: required('WPS_GATEWAY_CLIENT_SECRET'),
-    scheduleFileId: required('WPS_SCHEDULE_FILE_ID'),
+    scheduleFileIds: scheduleFileIds(),
     syncIntervalMinutes: number('SYNC_INTERVAL_MINUTES', 5, 1, 1440),
     publicBaseUrl: (process.env.PUBLIC_BASE_URL?.trim() || 'https://zhibo.shueho.com:8443').replace(/\/+$/, ''),
     dataAiBaseUrl: (process.env.DATA_AI_BASE_URL?.trim() || '').replace(/\/+$/, ''),

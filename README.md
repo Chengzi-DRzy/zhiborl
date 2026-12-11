@@ -102,7 +102,7 @@ WPS 不允许程序自己读这份排班表，所以同步用的是「某位同�
 - 文件：`compose.yml`、`.env`（全部密钥，权限已收紧）、`mongo-init.js`、`auto-deploy.sh`、`releases/`（最近 5 个版本）、`source`（指向当前版本）、`status/`（上线状态和构建日志）。
 - 计划任务：`SHUEHO-Zhiborl-Production`（开机恢复端口转发并启动容器）、`SHUEHO-Zhiborl-AutoDeploy`（每 5 分钟检查 GitHub 并自动上线）。防火墙规则 `SHUEHO Zhiborl HTTP`。
 - 外网入口：Mac Studio（192.168.3.30）上的 `shueho-edge` nginx，配置 `zhibo.shueho.com.conf`，转发到 192.168.2.249:8850，并屏蔽 `/api/admin/`。
-- WPS 读取：网关 https://sso.shueho.com:8443 的 client `shueho-zhiborl`（OIDC 授权码 + PKCE + `offline_access`，只读 `kso.file.read`、`kso.dbsheet.read`；回调 `http://127.0.0.1:4931/wps/callback` 仅供授权脚本；服务器只加密保存可轮换的 refresh token，存在 MongoDB `sync_state`）。排班表 fileId `r8T2ifj8N1MRx9gPKdHmxx7Nv8C3NhNvY`。
+- WPS 读取：网关 https://sso.shueho.com:8443 的 client `shueho-zhiborl`（OIDC 授权码 + PKCE + `offline_access`，只读 `kso.file.read`、`kso.dbsheet.read`；回调 `http://127.0.0.1:4931/wps/callback` 仅供授权脚本；服务器只加密保存可轮换的 refresh token，存在 MongoDB `sync_state`）。排班表 fileId `r8T2ifj8N1MRx9gPKdHmxx7Nv8C3NhNvY`（2026 年）；2027 年排班表 fileId `ducwXZG3nxMT97m1L1wh1xBHRyUpnxXuW`。多份排班表用 `.env` 的 `WPS_SCHEDULE_FILE_ID` 以逗号分隔填写，同步会按「YYYY-MM」合并写入，网页可以一直往后翻月。新增一份表需要管理员改服务器 `.env`，并确认授权人对该表有查看权限。
 - 管理接口（只能内网直连调用）：`POST /api/admin/sync` 立即同步、`POST /api/admin/wps-authorization` 保存授权，都需要 `Authorization: Bearer <ADMIN_TOKEN>`。
 - 代码仓库换地址时，改 `.env` 里的 `GITHUB_REPO`（默认 `Chengzi-DRzy/zhiborl`），自动上线就会跟着新仓库走。
 - 数据都来自 WPS，MongoDB 丢了也能重新同步回来；只有授权需要重新做一次。

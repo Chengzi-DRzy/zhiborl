@@ -3,6 +3,8 @@ import { GatewayError } from './gateway.mjs';
 import { READ_FIELD_NAMES, parseMonthSheet, sheetMonthNumber } from './parse.mjs';
 
 const STATE_ID = 'wps';
+// 环境变量可配多份排班表（不同年份各一份）；旧的单文件配置仍然可用。
+const fileIdsFor = config => config.scheduleFileIds?.length ? config.scheduleFileIds : [config.scheduleFileId];
 const MAX_PAGES = 20;
 const KEEP_RUNS = 500;
 
@@ -24,17 +26,17 @@ export function createSyncer({ store, gateway, oidc, config, log = console }) {
     );
   }
 
-  async function readAllRecords(accessToken, sheetId, fields) {
+  async function readAllRecords(accessToken, fileId, sheetId, fields) {
     const records = [];
     const ids = new Set();
     const tokens = new Set();
     let pageToken;
     for (let page = 0; page < MAX_PAGES; page += 1) {
       const data = await gateway.readRecords(accessToken, {
-        fileId: config.scheduleFileId, sheetId, fields, pageSize: 1000, preferId: false, textValue: 'text',
+        fileId, sheetId, fields, pageSize: 1000, preferId: false, textValue: 'text',
         includeAttachmentUrls: false, ...(pageToken ? { pageToken } : {}),
       });
-      if (String(data?.fileId) !== config.scheduleFileId || Number(data?.sheetId) !== sheetId || !Array.isArray(data.records)) {
+      if (String(data?.fileId) !== fileId || Number(data?.sheetId) !== sheetId || !Array.isArray(data.records)) {
         throw new Error('WPS 返回的表与请求不一致');
       }
       for (const record of data.records) {
@@ -75,26 +77,38 @@ export function createSyncer({ store, gateway, oidc, config, log = console }) {
     try {
       const { access_token: accessToken, refresh_token: refresh } = await oidc.refresh(loaded.refresh);
       await saveRefresh(refresh);
-      const schema = await gateway.dbsheetSchema(accessToken, config.scheduleFileId);
-      const sheets = (schema?.sheets ?? [])
-        .map(sheet => ({ id: Number(sheet.id), name: sheet.name, monthNumber: sheetMonthNumber(sheet.name), fieldNames: new Set((sheet.fields ?? []).map(f => f.name)) }))
-        .filter(sheet => sheet.monthNumber && Number.isInteger(sheet.id));
-      if (!sheets.length) throw Object.assign(new Error('排班表里没有「N月排班表」'), { code: 'NO_MONTH_SHEETS' });
-
       const parsedByMonth = new Map();
-      for (const sheet of sheets) {
-        const fields = READ_FIELD_NAMES.filter(name => sheet.fieldNames.has(name));
+      for (const fileId of fileIdsFor(config)) {
+        let schema;
         try {
-          if (!fields.includes('日期')) throw Object.assign(new Error('缺少「日期」字段'), { code: 'MISSING_DATE_FIELD' });
-          const records = await readAllRecords(accessToken, sheet.id, fields);
-          const parsed = parseMonthSheet(records, sheet.monthNumber);
-          if (parsedByMonth.has(parsed.month)) throw Object.assign(new Error(`${parsed.month} 出现在多个工作表`), { code: 'DUPLICATE_MONTH' });
-          parsedByMonth.set(parsed.month, { ...parsed, sheet });
+          schema = await gateway.dbsheetSchema(accessToken, fileId);
         } catch (error) {
           if (error instanceof GatewayError && error.authRequired) throw error;
-          run.issues.push({ sheetId: sheet.id, sheetName: sheet.name, code: error.code ?? 'SHEET_FAILED', message: error.message });
+          run.issues.push({ fileId, code: error.code ?? 'SCHEMA_FAILED', message: error.message });
+          continue;
+        }
+        const sheets = (schema?.sheets ?? [])
+          .map(sheet => ({ id: Number(sheet.id), name: sheet.name, monthNumber: sheetMonthNumber(sheet.name), fieldNames: new Set((sheet.fields ?? []).map(f => f.name)) }))
+          .filter(sheet => sheet.monthNumber && Number.isInteger(sheet.id));
+        if (!sheets.length) {
+          run.issues.push({ fileId, code: 'NO_MONTH_SHEETS', message: '排班表里没有「N月排班表」' });
+          continue;
+        }
+        for (const sheet of sheets) {
+          const fields = READ_FIELD_NAMES.filter(name => sheet.fieldNames.has(name));
+          try {
+            if (!fields.includes('日期')) throw Object.assign(new Error('缺少「日期」字段'), { code: 'MISSING_DATE_FIELD' });
+            const records = await readAllRecords(accessToken, fileId, sheet.id, fields);
+            const parsed = parseMonthSheet(records, sheet.monthNumber);
+            if (parsedByMonth.has(parsed.month)) throw Object.assign(new Error(`${parsed.month} 已在另一份排班表里读到`), { code: 'DUPLICATE_MONTH' });
+            parsedByMonth.set(parsed.month, { ...parsed, sheet: { ...sheet, fileId } });
+          } catch (error) {
+            if (error instanceof GatewayError && error.authRequired) throw error;
+            run.issues.push({ fileId, sheetId: sheet.id, sheetName: sheet.name, code: error.code ?? 'SHEET_FAILED', message: error.message });
+          }
         }
       }
+      if (!parsedByMonth.size) throw Object.assign(new Error('所有排班表都没有可用的月份'), { code: 'NO_SHEETS_PARSED' });
 
       for (const [month, parsed] of parsedByMonth) {
         const result = await store.months.replaceOne(
@@ -102,7 +116,7 @@ export function createSyncer({ store, gateway, oidc, config, log = console }) {
           {
             month,
             days: parsed.days,
-            source: { fileId: config.scheduleFileId, sheetId: parsed.sheet.id, sheetName: parsed.sheet.name },
+            source: { fileId: parsed.sheet.fileId, sheetId: parsed.sheet.id, sheetName: parsed.sheet.name },
             skipped: parsed.skipped,
             syncedAt: new Date(),
           },
@@ -110,7 +124,7 @@ export function createSyncer({ store, gateway, oidc, config, log = console }) {
         );
         run.months.push({ month, sheetName: parsed.sheet.name, days: parsed.days.length, changed: result.modifiedCount + result.upsertedCount > 0 });
       }
-      return finish(!parsedByMonth.size ? 'error' : run.issues.length ? 'partial' : 'ok');
+      return finish(run.issues.length ? 'partial' : 'ok');
     } catch (error) {
       if (error.authRequired) return finish('auth_required', error);
       return finish('error', error);
@@ -126,7 +140,7 @@ export function createSyncer({ store, gateway, oidc, config, log = console }) {
     async authorize({ access_token: accessToken, refresh_token: refresh }) {
       if (running) await running;
       const me = await gateway.me(accessToken);
-      await gateway.dbsheetSchema(accessToken, config.scheduleFileId);
+      for (const fileId of fileIdsFor(config)) await gateway.dbsheetSchema(accessToken, fileId);
       const user = me?.user ?? {};
       await saveRefresh(refresh, { authorizedAt: new Date(), authorizedUser: { id: user.id ?? null, name: user.displayName ?? null } });
       return { userName: user.displayName ?? null };

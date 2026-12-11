@@ -18,7 +18,7 @@ test('服务端引用的本地文件都会被复制进生产镜像', () => {
     seen.add(file);
     const src = readFileSync(join(root, file), 'utf8');
     for (const [, spec] of src.matchAll(/from\s+'(\.{1,2}\/[^']+)'/g)) {
-      queue.push(relative(root, normalize(join(root, dirname(file), spec))));
+      queue.push(relative(root, normalize(join(root, dirname(file), spec))).replaceAll('\\', '/'));
     }
   }
   for (const file of seen) {

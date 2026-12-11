@@ -23,7 +23,7 @@ const FILE = 'file-1';
 const quiet = { info() {}, warn() {}, error() {} };
 const config = { scheduleFileId: FILE, encryptionKey: randomBytes(32) };
 
-function setup(gatewayOverrides = {}) {
+function setup(gatewayOverrides = {}, configOverrides = {}) {
   const store = { months: fakeCollection(), state: fakeCollection(), runs: fakeCollection() };
   const calls = [];
   const gateway = {
@@ -41,7 +41,7 @@ function setup(gatewayOverrides = {}) {
     },
     ...gatewayOverrides,
   };
-  return { store, calls, syncer: createSyncer({ store, gateway, oidc: { refresh: gatewayOverrides.refresh || (async token => ({ refresh_token: token + '+r', access_token: 'new-access' })) }, config, log: quiet }) };
+  return { store, calls, syncer: createSyncer({ store, gateway, oidc: { refresh: gatewayOverrides.refresh || (async token => ({ refresh_token: token + '+r', access_token: 'new-access' })) }, config: { ...config, ...configOverrides }, log: quiet }) };
 }
 
 test('未授权时不读 WPS，状态为 auth_required', async () => {
@@ -93,4 +93,40 @@ test('分页游标重复时拒绝该月', async () => {
   const run = await syncer.run();
   assert.equal(run.status, 'error');
   assert.match(run.issues[0].message, /分页/);
+});
+
+test('多份排班表按月合并写入', async () => {
+  const second = 'file-2027';
+  const { syncer, store } = setup({
+    dbsheetSchema: async (token, fileId) => ({ sheets: fileId === second
+      ? [{ id: 62, name: '1月排班表', fields: [{ name: '日期' }] }]
+      : [{ id: 61, name: '12月排班表', fields: [{ name: '日期' }] }] }),
+    readRecords: async (env, params) => ({
+      fileId: params.fileId,
+      sheetId: params.sheetId,
+      records: [{ id: `${params.fileId}-1`, fields: { '日期': params.fileId === second ? '2027/01/04' : '2026/12/01' } }],
+    }),
+  }, { scheduleFileIds: [FILE, second] });
+  await syncer.authorize({ access_token: 'access', refresh_token: 'env-0' });
+  const run = await syncer.run();
+  assert.equal(run.status, 'ok');
+  assert.deepEqual([...store.months.docs.keys()].sort(), ['2026-12', '2027-01']);
+  assert.equal(store.months.docs.get('2027-01').source.fileId, second);
+});
+
+test('两份表读到同一个月时标记为 partial 且不覆盖已有数据', async () => {
+  const second = 'file-2027';
+  const { syncer, store } = setup({
+    dbsheetSchema: async (token, fileId) => ({ sheets: [{ id: fileId === second ? 62 : 61, name: '1月排班表', fields: [{ name: '日期' }] }] }),
+    readRecords: async (env, params) => ({
+      fileId: params.fileId,
+      sheetId: params.sheetId,
+      records: [{ id: `${params.fileId}-1`, fields: { '日期': '2027/01/04' } }],
+    }),
+  }, { scheduleFileIds: [FILE, second] });
+  await syncer.authorize({ access_token: 'access', refresh_token: 'env-0' });
+  const run = await syncer.run();
+  assert.equal(run.status, 'partial');
+  assert.equal(run.issues[0].code, 'DUPLICATE_MONTH');
+  assert.equal(store.months.docs.get('2027-01').source.fileId, FILE);
 });
