@@ -137,6 +137,15 @@ export function createSyncer({ store, gateway, oidc, config, log = console }) {
       running ??= syncOnce(trigger).finally(() => { running = null; });
       return running;
     },
+    // 给同一授权人的其他读取任务（如定价表）借用 access token；排在排班同步之后，避免同时刷新令牌。
+    async withAccessToken(fn) {
+      if (running) await running;
+      const loaded = await loadRefresh();
+      if (!loaded) throw Object.assign(new Error('尚未授权读取 WPS'), { code: 'NOT_AUTHORIZED' });
+      const { access_token: accessToken, refresh_token: refresh } = await oidc.refresh(loaded.refresh);
+      await saveRefresh(refresh);
+      return fn(accessToken);
+    },
     async authorize({ access_token: accessToken, refresh_token: refresh }) {
       if (running) await running;
       const me = await gateway.me(accessToken);
