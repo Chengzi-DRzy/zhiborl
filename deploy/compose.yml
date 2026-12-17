@@ -1,5 +1,5 @@
 # 生产：Windows 192.168.2.249 上 WSL（SHUEHO-PROD）里的 Docker，目录 /mnt/d/shueho/zhiborl。
-# app：网页 + /api + 每 5 分钟从 WPS 多维表同步排班、从 Data AI 同步在售定价商品；mongo：本项目专属 MongoDB，不对外开端口。
+# app：网页 + /api + 每 5 分钟从 WPS 多维表同步排班、从【全量-2025】定价表同步内购商品（未配 WPS_PRICE_FILE_ID 时退回 Data AI 在售目录）；mongo：本项目专属 MongoDB，不对外开端口。
 # 这个文件只在服务器上生效、不会随 GitHub 自动更新；改它需要有服务器权限的人手工操作。
 name: shueho-zhiborl
 
@@ -22,6 +22,7 @@ services:
       WPS_SCHEDULE_FILE_ID: ${WPS_SCHEDULE_FILE_ID:?}
       DATA_AI_BASE_URL: ${DATA_AI_BASE_URL:-}
       DATA_AI_API_TOKEN: ${DATA_AI_API_TOKEN:-}
+      WPS_PRICE_FILE_ID: ${WPS_PRICE_FILE_ID:-}
       SYNC_INTERVAL_MINUTES: ${SYNC_INTERVAL_MINUTES:-5}
       ENVELOPE_ENCRYPTION_KEY: ${ENVELOPE_ENCRYPTION_KEY:?}
       ADMIN_TOKEN: ${ADMIN_TOKEN:?}

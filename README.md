@@ -93,6 +93,7 @@ WPS 不允许程序自己读这份排班表，所以同步用的是「某位同�
 - 改服务器上的 `compose.yml`、`.env`（密码、密钥、端口）、自动上线脚本。
 - 改公司网关（sso.shueho.com）的登记、域名转发（zhibo.shueho.com）。
 - 直接查看或修改 MongoDB 数据。
+- 内购商品目录：服务器 `.env` 的 `WPS_PRICE_FILE_ID`（【全量-2025】定价表 `8ZUT2vybJxML7qcfRdhVxxpkqCFzYgtYF`，只读 编码/销售品名/平台价/销售状态，不限销售状态），用排班同步同一个授权人读取；`compose.yml` 里也要把这个变量传给 app 容器。留空则退回 Data AI 在售目录。
 - 内购的 Data AI 只读凭证（服务器 `.env` 的 `DATA_AI_API_TOKEN`，角色 `zhiborl_purchase_product_reader`，2027-12-04 到期）、网关回调 `https://zhibo.shueho.com:8443/api/oauth/callback`。
 
 ## 8. 服务器备忘（给有权限的管理员）
