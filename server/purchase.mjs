@@ -559,7 +559,7 @@ export function createPurchaseService({ store, config, dataAi, gateway, oidc }) 
       if (!code || !state || !stateCookieToken || typeof code !== 'string' || typeof state !== 'string') {
         throw Object.assign(new Error('登录状态无效或已过期，请重新点击管理员登录'), { status: 400 });
       }
-      if (iss !== config.gatewayBaseUrl) {
+      if (iss !== (config.gatewayBaseUrl)) {
         throw Object.assign(new Error('身份提供方标识不匹配'), { status: 400 });
       }
       const saved = await store.purchaseOauthStates.findOneAndDelete({ _id: state });

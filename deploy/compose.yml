@@ -14,7 +14,7 @@ services:
     environment:
       PORT: 8850
       APP_VERSION: ${APP_VERSION}
-      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-https://zhibo.shueho.com:8443}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-https://zhibo.shueho.com}
       MONGO_URL: mongodb://zhiborl:${MONGO_APP_PASSWORD}@mongo:27017/zhiborl?authSource=zhiborl
       WPS_GATEWAY_BASE_URL: ${WPS_GATEWAY_BASE_URL:?}
       WPS_GATEWAY_CLIENT_SERVICE: ${WPS_GATEWAY_CLIENT_SERVICE:?}

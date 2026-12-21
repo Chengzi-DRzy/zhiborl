@@ -129,7 +129,7 @@ function createHarness() {
     port: 0,
     encryptionKey: randomBytes(32),
     adminToken: 'admin-secret-token-0123456789abcdef012345',
-    gatewayBaseUrl: 'https://sso.shueho.com:8443',
+    gatewayBaseUrl: 'https://sso.shueho.com',
     gatewayClientService: 'shueho-zhiborl',
     gatewayClientSecret: 'secret',
     scheduleFileId: 'sched-1',
@@ -195,7 +195,7 @@ function createHarness() {
     me: async () => ({ user: nextOrgUser }),
   };
   const oidc = {
-    authorizeUrl: ({ redirectUri, state }) => `https://sso.shueho.com:8443/oauth/authorize?redirect_uri=${encodeURIComponent(redirectUri)}&state=${state}`,
+    authorizeUrl: ({ redirectUri, state }) => `https://sso.shueho.com/oauth/authorize?redirect_uri=${encodeURIComponent(redirectUri)}&state=${state}`,
     exchangeWebLogin: async ({ nonce }) => ({
       access_token: 'gw-access',
       refresh_token: 'gw-refresh',

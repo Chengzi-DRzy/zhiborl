@@ -23,7 +23,7 @@ export function createOidc({ baseUrl, clientService, clientSecret, fetchImpl = f
   async function verifyIdToken(idToken, nonce) {
     if (!idToken) throw new Error('网关未返回身份凭证');
     const { payload } = await jwtVerify(idToken, keys, {
-      algorithms: ['ES256', 'RS256'], issuer: baseUrl, audience: clientService, requiredClaims: ['exp', 'sub', 'nonce'],
+      algorithms: ['ES256', 'RS256'], issuer: (baseUrl), audience: clientService, requiredClaims: ['exp', 'sub', 'nonce'],
     });
     if (payload.nonce !== nonce) throw new Error('网关授权验证未通过');
     return payload;

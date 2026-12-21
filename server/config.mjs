@@ -30,7 +30,7 @@ export function loadConfig() {
     gatewayClientSecret: required('WPS_GATEWAY_CLIENT_SECRET'),
     scheduleFileIds: scheduleFileIds(),
     syncIntervalMinutes: number('SYNC_INTERVAL_MINUTES', 5, 1, 1440),
-    publicBaseUrl: (process.env.PUBLIC_BASE_URL?.trim() || 'https://zhibo.shueho.com:8443').replace(/\/+$/, ''),
+    publicBaseUrl: (process.env.PUBLIC_BASE_URL?.trim() || 'https://zhibo.shueho.com').replace(/\/+$/, ''),
     dataAiBaseUrl: (process.env.DATA_AI_BASE_URL?.trim() || '').replace(/\/+$/, ''),
     priceFileId: process.env.WPS_PRICE_FILE_ID?.trim() || '',
     dataAiApiToken: process.env.DATA_AI_API_TOKEN?.trim() || '',

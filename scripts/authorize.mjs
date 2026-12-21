@@ -7,7 +7,7 @@ import { spawn } from 'node:child_process';
 
 const serverUrl = (process.env.ZHIBORL_URL ?? 'http://192.168.2.249:8850').replace(/\/+$/, '');
 const adminToken = process.env.ZHIBORL_ADMIN_TOKEN;
-const gatewayUrl = (process.env.WPS_GATEWAY_BASE_URL ?? 'https://sso.shueho.com:8443').replace(/\/+$/, '');
+const gatewayUrl = (process.env.WPS_GATEWAY_BASE_URL ?? 'https://sso.shueho.com').replace(/\/+$/, '');
 const clientService = process.env.WPS_GATEWAY_CLIENT_SERVICE ?? 'shueho-zhiborl';
 const port = 4931;
 if (!adminToken) { console.error('请设置 ZHIBORL_ADMIN_TOKEN（服务器 .env 里的 ADMIN_TOKEN）'); process.exit(1); }
@@ -29,7 +29,7 @@ const server = createServer(async (req, res) => {
   if (form.get('state') !== state) { res.writeHead(400).end('invalid state'); return; }
   let ok = false;
   let message;
-  if (form.get('iss') !== gatewayUrl || !form.get('code')) {
+  if (form.get('iss') !== (gatewayUrl) || !form.get('code')) {
     message = '回传的 state 不匹配或没有授权，请重新运行脚本。';
   } else {
     try {
