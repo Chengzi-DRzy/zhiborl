@@ -37,8 +37,8 @@ export function createGateway({ baseUrl, fetchImpl = fetch, timeoutMs = 30_000 }
   }
 
   return {
-    me: token => post('/wps/api/org/me', token, {}),
-    dbsheetSchema: (token, fileId) => post('/wps/api/docs/dbsheet/schema', token, { fileId }),
-    readRecords: (token, params) => post('/wps/api/docs/table/read', token, { documentType: 'dbsheet', ...params }),
+    me: token => post('/api/wps/org/me', token, {}),
+    dbsheetSchema: (token, fileId) => post('/api/wps/docs/dbsheet/schema', token, { fileId }),
+    readRecords: (token, params) => post('/api/wps/docs/table/read', token, { documentType: 'dbsheet', ...params }),
   };
 }
