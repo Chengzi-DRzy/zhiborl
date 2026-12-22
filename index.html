@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#F5F4F0">
 <title>小班长信息站</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%231F4D3F'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23E6EFEA'/%3E%3C/svg%3E">
+<link rel="icon" type="image/png" href="/logo.png">
 <style>
 :root{
   --bg:#F5F4F0;--card:#FFFFFF;--sunken:#EFEEE9;--ink:#1C1C1E;--ink-2:#3A3A3D;--muted:#7A7A80;--faint:#A9A9AE;
@@ -38,7 +38,7 @@ button{cursor:pointer}
 .app{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100dvh}
 .rail{position:sticky;top:0;height:100dvh;display:flex;flex-direction:column;gap:28px;padding:28px 16px;border-right:1px solid var(--line);background:#EFEEE8}
 .brand{display:flex;align-items:center;gap:10px;padding:0 8px;font-weight:700;font-size:17px;letter-spacing:-.02em}
-.brand-mark{width:30px;height:30px;border-radius:9px;background:var(--accent);display:grid;place-items:center;color:var(--accent-soft)}
+.brand-mark{width:30px;height:30px;border-radius:9px;background:#fff;object-fit:contain;padding:2px;box-sizing:border-box;border:1px solid var(--line,#e5e2dc)}
 .brand-mark .i{width:17px;height:17px}
 .rail-nav{display:grid;gap:4px}
 .nav-btn{display:flex;align-items:center;gap:12px;width:100%;padding:11px 12px;border:0;border-radius:var(--r-sm);background:transparent;color:var(--muted);font-weight:600;font-size:14px;text-align:left;transition:background .2s,color .2s}
@@ -365,7 +365,7 @@ button.row:hover,a.row:hover{background:var(--sunken)}
 <body>
 <div class="app">
   <aside class="rail" aria-label="导航">
-    <div class="brand"><span class="brand-mark" data-icon="live"></span>小班长信息站</div>
+    <div class="brand"><img class="brand-mark" src="/logo.png" alt="树可">小班长信息站</div>
     <nav class="rail-nav">
       <button class="nav-btn" data-tab="month" data-icon="calendar"><span>上新月历</span></button>
       <button class="nav-btn" data-tab="week" data-icon="live"><span>直播场次</span></button>
@@ -375,7 +375,7 @@ button.row:hover,a.row:hover{background:var(--sunken)}
   </aside>
 
   <header class="topbar">
-    <div class="brand"><span class="brand-mark" data-icon="live"></span>小班长信息站</div>
+    <div class="brand"><img class="brand-mark" src="/logo.png" alt="树可">小班长信息站</div>
     <span class="sync"><i class="dot" data-sync-dot></i><span data-sync-text>同步中</span></span>
   </header>
 
